@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Παρουσίες Εργαζομένων</title>
+
+<style>
+body {
+  font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+  margin: 0;
+  background: #f2f2f7;
+}
+header {
+  background: #0a84ff;
+  color: white;
+  padding: 15px;
+  text-align: center;
+  font-size: 20px;
+}
+.container {
+  padding: 10px;
+}
+.employee {
+  background: white;
+  margin-bottom: 8px;
+  padding: 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-radius: 8px;
+}
+button {
+  border: none;
+  padding: 8px 12px;
+  border-radius: 8px;
+  color: white;
+  font-weight: bold;
+}
+.present { background: #34c759; }
+.absent { background: #ff3b30; }
+.footer {
+  display: flex;
+  gap: 10px;
+  margin-top: 10px;
+}
+.footer button {
+  flex: 1;
+  background: #0a84ff;
+}
+select {
+  width: 100%;
+  padding: 10px;
+  margin-bottom: 10px;
+  border-radius: 8px;
+}
+</style>
+</head>
+
+<body>
+
+<header id="dateHeader"></header>
+
+<div class="container">
+  <select id="dateSelect"></select>
+  <div id="list"></div>
+
+  <div class="footer">
+    <button onclick="exportCSV()">📄 Εξαγωγή Excel</button>
+    <button onclick="showStats()">📊 Στατιστικά</button>
+  </div>
+</div>
+
+<script>
+const STORAGE_KEY = "attendanceData";
+const EMPLOYEES = Array.from({length:50}, (_,i)=>`Εργαζόμενος ${i+1}`);
+
+let data = JSON.parse(localStorage.getItem(STORAGE_KEY)) || {};
+
+function today() {
+  return new Date().toISOString().slice(0,10);
+}
+
+function formatDate(d) {
+  return new Date(d).toLocaleDateString("el-GR");
+}
+
+function init() {
+  if (!data[today()]) {
+    data[today()] = {};
+    EMPLOYEES.forEach(e => data[today()][e] = false);
+    save();
+  }
+  document.getElementById("dateHeader").innerText =
+    "Παρουσίες " + formatDate(today());
+  loadDates();
+  render(today());
+}
+
+function loadDates() {
+  const sel = document.getElementById("dateSelect");
+  sel.innerHTML = "";
+  Object.keys(data).sort().reverse().forEach(d => {
+    const o = document.createElement("option");
+    o.value = d;
+    o.text = formatDate(d);
+    sel.appendChild(o);
+  });
+  sel.value = today();
+  sel.onchange = () => render(sel.value);
+}
+
+function render(date) {
+  const list = document.getElementById("list");
+  list.innerHTML = "";
+  EMPLOYEES.forEach(name => {
+    const div = document.createElement("div");
+    div.className = "employee";
+    const btn = document.createElement("button");
+    const present = data[date][name];
+    btn.className = present ? "present" : "absent";
+    btn.innerText = present ? "Παρόν" : "Απών";
+    btn.onclick = () => {
+      data[date][name] = !data[date][name];
+      save();
+      render(date);
+    };
+    div.innerHTML = `<span>${name}</span>`;
+    div.appendChild(btn);
+    list.appendChild(div);
+  });
+}
+
+function save() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+}
+
+function exportCSV() {
+  let csv = "Ημερομηνία,Εργαζόμενος,Παρουσία\n";
+  Object.keys(data).forEach(d=>{
+    Object.keys(data[d]).forEach(e=>{
+      csv += `${formatDate(d)},${e},${data[d][e]?"Παρόν":"Απών"}\n`;
+    });
+  });
+  const blob = new Blob([csv], {type:"text/csv"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "parousies.csv";
+  a.click();
+}
+
+function showStats() {
+  let msg = "";
+  EMPLOYEES.forEach(e=>{
+    let count = 0;
+    Object.values(data).forEach(d=>{
+      if (d[e]) count++;
+    });
+    msg += `${e}: ${count} μέρες\n`;
+  });
+  alert(msg);
+}
+
+init();
+</script>
+
+</body>
+</html>
